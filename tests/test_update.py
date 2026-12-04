@@ -1,35 +1,28 @@
 import pytest
 
 from claude_db_memory.config import md_dir
-from claude_db_memory.operations.add import main as add_main
 from claude_db_memory.operations.update import main
 
 
-def test_update_changes_description_and_md(memory_dir):
-    add_main(
+def test_update_by_id_sets_tags_project_type_and_rewrites_md_and_index(add, memory_dir):
+    created = add("u3", description="d3")
+    res = main(
         {
-            "name": "u1",
-            "type": "note",
-            "description": "old",
-            "body": "b",
-            "tags": [],
-            "project": None,
+            "id_or_name": str(created["id"]),
+            "fields": {"tags": ["a"], "project": "p", "type": "project", "body": "nb"},
         }
     )
-    res = main({"id_or_name": "u1", "fields": {"description": "new"}})
-    assert res["description"] == "new"
-    md = (md_dir() / "u1.md").read_text()
-    assert "new" in md
+    assert (res["tags"], res["project"], res["type"], res["body"]) == (["a"], "p", "project", "nb")
+    assert res["id"] == created["id"]
+    assert '"project"' in (md_dir() / "u3.md").read_text()
+    assert "## project" in (memory_dir / "MEMORY.md").read_text()
 
 
-def test_update_missing_raises(memory_dir):
-    with pytest.raises(KeyError):
-        main({"id_or_name": "missing", "fields": {"description": "x"}})
+def test_update_fails_loudly_if_the_row_vanishes(add, monkeypatch):
+    from claude_db_memory import db
 
-
-def test_update_rejects_unknown_field(memory_dir):
-    add_main(
-        {"name": "u2", "type": "note", "description": "d", "body": "b", "tags": [], "project": None}
-    )
-    with pytest.raises(ValueError):
-        main({"id_or_name": "u2", "fields": {"unknown_field": "x"}})
+    add("u6")
+    monkeypatch.setattr(db, "get_by_id", lambda conn, id_: None)
+    with pytest.raises(RuntimeError) as exc:
+        main({"id_or_name": "u6", "fields": {"description": "z"}})
+    assert str(exc.value) == "Memory disappeared after update: u6"

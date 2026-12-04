@@ -19,12 +19,21 @@ def test_reindex_rebuilds_db_from_md(memory_dir):
     assert db.get_by_name(conn, "r2") is not None
 
 
-def test_reindex_reports_errors(memory_dir):
+def test_reindex_error_entries_name_file_and_reason(memory_dir):
     from claude_db_memory.config import md_dir
 
-    bad = md_dir()
-    bad.mkdir(parents=True, exist_ok=True)
-    (bad / "broken.md").write_text("not a valid frontmatter file")
+    md_dir().mkdir(parents=True, exist_ok=True)
+    bad = md_dir() / "broken.md"
+    bad.write_text("not valid")
     res = main({})
-    assert res["rebuilt"] == 0
-    assert len(res["errors"]) == 1
+    assert res["errors"] == [{"file": str(bad), "error": f"{bad}: missing frontmatter delimiter"}]
+
+
+def test_reindex_restores_all_fields(add):
+    add("full", type="project", description="desc", body="text", tags=["x"], project="p")
+    before = db.get_by_name(db.connect(), "full")
+    main({})
+    after = db.get_by_name(db.connect(), "full")
+    assert after.id is not None
+    after.id = before.id
+    assert after == before
