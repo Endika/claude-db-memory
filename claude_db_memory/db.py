@@ -78,8 +78,7 @@ def init_schema(conn: sqlite3.Connection) -> None:
     for stmt in DDL:
         conn.execute(stmt)
     if schema_version(conn) == 0:
-        sql = "INSERT INTO schema_version (version) VALUES (?)"
-        conn.execute(sql, (SCHEMA_VERSION,))
+        conn.execute("INSERT INTO schema_version (version) VALUES (?)", (SCHEMA_VERSION,))
     conn.commit()
 
 
@@ -155,14 +154,12 @@ def delete_memory(conn: sqlite3.Connection, id_: int) -> None:
 
 
 def get_by_name(conn: sqlite3.Connection, name: str) -> Memory | None:
-    sql = "SELECT * FROM memories WHERE name = ?"
-    row = conn.execute(sql, (name,)).fetchone()
+    row = conn.execute("SELECT * FROM memories WHERE name = ?", (name,)).fetchone()
     return _row_to_memory(row) if row else None
 
 
 def get_by_id(conn: sqlite3.Connection, id_: int) -> Memory | None:
-    sql = "SELECT * FROM memories WHERE id = ?"
-    row = conn.execute(sql, (id_,)).fetchone()
+    row = conn.execute("SELECT * FROM memories WHERE id = ?", (id_,)).fetchone()
     return _row_to_memory(row) if row else None
 
 
