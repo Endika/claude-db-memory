@@ -8,7 +8,7 @@ from claude_db_memory.md_sync import regenerate_index, write_md
 
 def main(args: dict[str, Any]) -> dict[str, Any]:
     conn = db.connect()
-    memories = db.list_all(conn, limit=10**9)
+    memories = db.all_memories(conn)
     for m in memories:
         write_md(m)
     regenerate_index(memories)

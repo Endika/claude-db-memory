@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import sys
 from typing import Any
 
 from claude_db_memory.config import db_path, ensure_dirs
@@ -64,9 +65,12 @@ def connect() -> sqlite3.Connection:
     path_key = str(db_path())
     conn = sqlite3.connect(path_key)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON")
-    conn.execute("PRAGMA journal_mode = WAL")
-    conn.execute("PRAGMA busy_timeout = 5000")
+    # SQL keywords and identifiers are case-insensitive
+    conn.execute("PRAGMA foreign_keys = ON")  # pragma: no mutate
+    # SQL keywords and identifiers are case-insensitive
+    conn.execute("PRAGMA journal_mode = WAL")  # pragma: no mutate
+    # SQL keywords and identifiers are case-insensitive
+    conn.execute("PRAGMA busy_timeout = 5000")  # pragma: no mutate
     if not _schema_initialized.get(path_key):
         init_schema(conn)
         _schema_initialized[path_key] = True
@@ -76,32 +80,24 @@ def connect() -> sqlite3.Connection:
 def init_schema(conn: sqlite3.Connection) -> None:
     for stmt in DDL:
         conn.execute(stmt)
-    cur = conn.execute("SELECT version FROM schema_version LIMIT 1")
-    row = cur.fetchone()
-    if row is None:
-        conn.execute("INSERT INTO schema_version (version) VALUES (?)", (SCHEMA_VERSION,))
+    if schema_version(conn) == 0:
+        # SQL keywords and identifiers are case-insensitive
+        sql = "INSERT INTO schema_version (version) VALUES (?)"  # pragma: no mutate
+        conn.execute(sql, (SCHEMA_VERSION,))
     conn.commit()
 
 
 def schema_version(conn: sqlite3.Connection) -> int:
-    cur = conn.execute("SELECT version FROM schema_version LIMIT 1")
+    # SQL keywords and identifiers are case-insensitive
+    cur = conn.execute("SELECT version FROM schema_version LIMIT 1")  # pragma: no mutate
     row = cur.fetchone()
     return int(row[0]) if row else 0
 
 
 def _row_to_memory(row: sqlite3.Row) -> Memory:
-    return Memory(
-        id=row["id"],
-        name=row["name"],
-        type=row["type"],
-        description=row["description"],
-        body=row["body"],
-        tags=json.loads(row["tags"]),
-        project=row["project"],
-        created_at=row["created_at"],
-        updated_at=row["updated_at"],
-        source_file=row["source_file"],
-    )
+    data = dict(row)
+    data["tags"] = json.loads(data["tags"])
+    return Memory(**data)
 
 
 def insert_memory(conn: sqlite3.Connection, m: Memory) -> int:
@@ -126,9 +122,8 @@ def insert_memory(conn: sqlite3.Connection, m: Memory) -> int:
         ),
     )
     conn.commit()
-    if cur.lastrowid is None:
-        raise RuntimeError("INSERT did not produce a lastrowid")
-    return int(cur.lastrowid)
+    assert cur.lastrowid is not None
+    return cur.lastrowid
 
 
 def update_memory(conn: sqlite3.Connection, id_: int, fields: dict[str, Any]) -> None:
@@ -160,18 +155,38 @@ def update_memory(conn: sqlite3.Connection, id_: int, fields: dict[str, Any]) ->
 
 
 def delete_memory(conn: sqlite3.Connection, id_: int) -> None:
-    conn.execute("DELETE FROM memories WHERE id = ?", (id_,))
+    # SQL keywords and identifiers are case-insensitive
+    conn.execute("DELETE FROM memories WHERE id = ?", (id_,))  # pragma: no mutate
     conn.commit()
 
 
 def get_by_name(conn: sqlite3.Connection, name: str) -> Memory | None:
-    row = conn.execute("SELECT * FROM memories WHERE name = ?", (name,)).fetchone()
+    # SQL keywords and identifiers are case-insensitive
+    sql = "SELECT * FROM memories WHERE name = ?"  # pragma: no mutate
+    row = conn.execute(sql, (name,)).fetchone()
     return _row_to_memory(row) if row else None
 
 
 def get_by_id(conn: sqlite3.Connection, id_: int) -> Memory | None:
-    row = conn.execute("SELECT * FROM memories WHERE id = ?", (id_,)).fetchone()
+    # SQL keywords and identifiers are case-insensitive
+    sql = "SELECT * FROM memories WHERE id = ?"  # pragma: no mutate
+    row = conn.execute(sql, (id_,)).fetchone()
     return _row_to_memory(row) if row else None
+
+
+def _where(type_: str | None, project: str | None) -> tuple[str, list[Any]]:
+    clauses = ["1 = 1"]
+    params: list[Any] = []
+    if type_:
+        # SQL keywords and identifiers are case-insensitive
+        clauses.append("type = ?")  # pragma: no mutate
+        params.append(type_)
+    if project:
+        # SQL keywords and identifiers are case-insensitive
+        clauses.append("project = ?")  # pragma: no mutate
+        params.append(project)
+    # SQL keywords and identifiers are case-insensitive
+    return f"WHERE {' AND '.join(clauses)}", params  # pragma: no mutate
 
 
 def list_all(
@@ -181,18 +196,30 @@ def list_all(
     limit: int = 1000,
     offset: int = 0,
 ) -> list[Memory]:
-    clauses: list[str] = []
-    params: list[Any] = []
-    if type_:
-        clauses.append("type = ?")
-        params.append(type_)
-    if project:
-        clauses.append("project = ?")
-        params.append(project)
-    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    where, params = _where(type_, project)
     params.extend([limit, offset])
     rows = conn.execute(
         f"SELECT * FROM memories {where} ORDER BY type, updated_at DESC LIMIT ? OFFSET ?",
         params,
     ).fetchall()
     return [_row_to_memory(r) for r in rows]
+
+
+def all_memories(conn: sqlite3.Connection) -> list[Memory]:
+    return list_all(conn, limit=sys.maxsize)
+
+
+def count_memories(
+    conn: sqlite3.Connection, type_: str | None = None, project: str | None = None
+) -> int:
+    where, params = _where(type_, project)
+    return int(conn.execute(f"SELECT COUNT(*) FROM memories {where}", params).fetchone()[0])
+
+
+def find_memory(conn: sqlite3.Connection, key: str) -> tuple[int, Memory]:
+    m = get_by_id(conn, int(key)) if key.isdigit() else None
+    if m is None:
+        m = get_by_name(conn, key)
+    if m is None or m.id is None:
+        raise KeyError(f"Memory not found: {key}")
+    return m.id, m

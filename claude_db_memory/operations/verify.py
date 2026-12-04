@@ -9,8 +9,8 @@ from claude_db_memory.md_sync import parse_md_file
 
 def main(args: dict[str, Any]) -> dict[str, Any]:
     conn = db.connect()
-    rows = {m.name: m for m in db.list_all(conn, limit=10**9)}
-    files = {p.stem: p for p in md_dir().glob("*.md")} if md_dir().exists() else {}
+    rows = {m.name: m for m in db.all_memories(conn)}
+    files = {p.stem: p for p in md_dir().glob("*.md")}
     orphan_rows = sorted(set(rows) - set(files))
     orphan_files = sorted(set(files) - set(rows))
     drift: list[str] = []

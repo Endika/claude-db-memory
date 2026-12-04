@@ -23,5 +23,4 @@ def index_path() -> Path:
 
 
 def ensure_dirs() -> None:
-    resolve_memory_dir().mkdir(parents=True, exist_ok=True)
     md_dir().mkdir(parents=True, exist_ok=True)
