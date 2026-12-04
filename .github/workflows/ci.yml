@@ -3,79 +3,16 @@ name: CI
 on:
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  lint:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: true
-          python-version: "3.11"
-      - run: uv sync --all-groups --locked
-      - name: Ruff lint
-        run: uv run ruff check claude_db_memory tests mcp_server.py
-      - name: Ruff format check
-        run: uv run ruff format --check claude_db_memory tests mcp_server.py
-
-  type-check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: true
-          python-version: "3.11"
-      - run: uv sync --all-groups --locked
-      - name: Mypy
-        run: uv run mypy claude_db_memory mcp_server.py
-
-  test:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.10", "3.11", "3.12"]
-    steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: true
-          python-version: ${{ matrix.python-version }}
-      - run: uv sync --all-groups
-      - name: Pytest
-        run: uv run pytest -v
-
-  mutation:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: true
-          python-version: "3.12"
-      - run: make install
-      - run: make mutation
-      - name: List surviving mutants
-        if: failure()
-        run: uv run --locked mutmut results
-
-  dependency-review:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/dependency-review-action@v5
-        if: github.event_name == 'pull_request'
-        with:
-          fail-on-severity: high
-
-  all-green:
-    name: all-green
-    needs: [lint, type-check, test, mutation, dependency-review]
-    if: always()
-    runs-on: ubuntu-latest
-    steps:
-      - name: every required job must have succeeded
-        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
-        run: exit 1
+  ci:
+    uses: Endika/.github/.github/workflows/python-ci.yml@v1
+    with:
+      python-version: "3.12"
+      python-versions: '["3.10", "3.11", "3.12"]'
