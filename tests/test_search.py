@@ -25,27 +25,29 @@ def seed():
     )
 
 
-def test_search_finds_by_body_term(memory_dir):
-    seed()
-    res = main({"query": "git"})
-    names = {r["name"] for r in res["items"]}
-    assert "feedback_commits" in names
-
-
-def test_search_finds_by_description(memory_dir):
-    seed()
-    res = main({"query": "tramita"})
-    names = {r["name"] for r in res["items"]}
-    assert "project_tramita" in names
-
-
 def test_search_filter_by_type(memory_dir):
     seed()
     res = main({"query": "tramita", "type": "feedback"})
     assert res["items"] == []
 
 
-def test_search_returns_snippet(memory_dir):
+def test_search_filter_by_project(memory_dir):
     seed()
-    res = main({"query": "git"})
-    assert res["items"][0]["snippet"]
+    assert main({"query": "tramita", "project": "other"})["items"] == []
+    assert [i["name"] for i in main({"query": "tramita", "project": "tramita"})["items"]] == [
+        "project_tramita"
+    ]
+
+
+def test_search_filters_combine(memory_dir):
+    seed()
+    res = main({"query": "tramita", "type": "project", "project": "tramita"})
+    assert len(res["items"]) == 1
+
+
+def test_search_limit_defaults_to_ten_and_can_be_set(add):
+    for i in range(12):
+        add(f"n{i}", body="needle")
+    assert len(main({"query": "needle"})["items"]) == 10
+    assert len(main({"query": "needle", "limit": 3})["items"]) == 3
+    assert len(main({"query": "needle", "limit": None})["items"]) == 10

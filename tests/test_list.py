@@ -35,28 +35,25 @@ def seed(memory_dir):
     )
 
 
-def test_list_all(memory_dir):
-    seed(memory_dir)
+def test_list_default_limit_is_twenty(add):
+    for i in range(25):
+        add(f"n{i}")
     res = main({})
-    assert res["total"] == 3
+    assert (len(res["items"]), res["total"]) == (20, 25)
+
+
+def test_list_offset_and_limit_none_use_defaults(add):
+    for i in range(25):
+        add(f"n{i}")
+    res = main({"limit": None, "offset": 22})
     assert len(res["items"]) == 3
+    res = main({"limit": "2", "offset": "1"})
+    assert len(res["items"]) == 2
 
 
-def test_list_filter_by_type(memory_dir):
+def test_list_total_ignores_pagination_and_honours_both_filters(memory_dir):
     seed(memory_dir)
-    res = main({"type": "feedback"})
-    assert res["total"] == 2
-    assert all(i["type"] == "feedback" for i in res["items"])
-
-
-def test_list_filter_by_project(memory_dir):
-    seed(memory_dir)
-    res = main({"project": "p1"})
-    assert res["total"] == 2
-
-
-def test_list_pagination(memory_dir):
-    seed(memory_dir)
-    res = main({"limit": 1, "offset": 0})
-    assert len(res["items"]) == 1
-    assert res["total"] == 3
+    res = main({"type": "feedback", "project": "p1", "limit": 1})
+    assert res["total"] == 1
+    assert [i["name"] for i in res["items"]] == ["fb1"]
+    assert main({"type": "project", "project": "p2"}) == {"items": [], "total": 0}

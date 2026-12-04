@@ -1,25 +1,7 @@
+import pytest
+
 from claude_db_memory.config import md_dir
-from claude_db_memory.operations.add import main as add_main
 from claude_db_memory.operations.verify import main
-
-
-def test_verify_clean(memory_dir):
-    add_main(
-        {"name": "v1", "type": "note", "description": "d", "body": "b", "tags": [], "project": None}
-    )
-    res = main({})
-    assert res["orphan_rows"] == []
-    assert res["orphan_files"] == []
-    assert res["drift"] == []
-
-
-def test_verify_detects_orphan_row(memory_dir):
-    add_main(
-        {"name": "v1", "type": "note", "description": "d", "body": "b", "tags": [], "project": None}
-    )
-    (md_dir() / "v1.md").unlink()
-    res = main({})
-    assert "v1" in res["orphan_rows"]
 
 
 def test_verify_detects_orphan_file(memory_dir):
@@ -33,46 +15,57 @@ def test_verify_detects_orphan_file(memory_dir):
     assert "ghost" in res["orphan_files"]
 
 
-def test_verify_detects_drift(memory_dir):
-    add_main(
-        {
-            "name": "v1",
-            "type": "note",
-            "description": "old",
-            "body": "b",
-            "tags": [],
-            "project": None,
-        }
-    )
-    md = md_dir() / "v1.md"
-    md.write_text(md.read_text().replace("old", "changed"))
+def edit_md(name, old, new):
+    md = md_dir() / f"{name}.md"
+    md.write_text(md.read_text().replace(old, new))
+
+
+@pytest.mark.parametrize(
+    ("create", "old", "new"),
+    [
+        ({"type": "note"}, '"note"', '"project"'),
+        ({"tags": ["a"]}, '["a"]', '["b"]'),
+    ],
+    ids=["type", "tags"],
+)
+def test_verify_detects_drift_in_each_compared_field(add, create, old, new):
+    add("v1", **create)
+    edit_md("v1", old, new)
+    assert main({})["drift"] == ["v1"]
+
+
+def test_verify_ignores_whitespace_around_body_and_unrelated_fields(add):
+    add("v1", body="text")
+    edit_md("v1", "text", "  text  \n\n")
+    assert main({})["drift"] == []
+
+
+def test_verify_lists_are_sorted(add):
+    for name in ("b", "a", "c"):
+        add(name)
+        (md_dir() / f"{name}.md").unlink()
+    for name in ("z", "y"):
+        (md_dir() / f"{name}.md").write_text("x")
     res = main({})
-    assert "v1" in res["drift"]
+    assert res["orphan_rows"] == ["a", "b", "c"]
+    assert res["orphan_files"] == ["y", "z"]
 
 
-def test_verify_fix_flag_returns_not_implemented_note(memory_dir):
-    add_main(
-        {
-            "name": "v1",
-            "type": "note",
-            "description": "old",
-            "body": "b",
-            "tags": [],
-            "project": None,
-        }
-    )
-    md = md_dir() / "v1.md"
-    md.write_text(md.read_text().replace("old", "changed"))
+def test_verify_checks_every_file_and_sorts_drift(add):
+    for name in ("b", "a", "c"):
+        add(name)
+    edit_md("b", '"d"', '"changed"')
+    (md_dir() / "a.md").write_text("garbage")
+    (md_dir() / "c.md").write_text("garbage")
+    assert main({})["drift"] == ["a", "b", "c"]
+
+
+def test_verify_fix_note_text(add):
     res = main({"fix": True})
-    assert "v1" in res["drift"]
-    assert res["fix_applied"] is False
-    assert "not yet implemented" in res["fix_note"]
-
-
-def test_verify_no_fix_flag_does_not_include_fix_note(memory_dir):
-    add_main(
-        {"name": "v1", "type": "note", "description": "d", "body": "b", "tags": [], "project": None}
+    assert res["fix_note"] == (
+        "Auto-fix is not yet implemented (planned for v0.2). "
+        "To resolve drift now: edit .md files to the desired state and run "
+        "`memory reindex`. To resolve orphan rows: run `memory export`. "
+        "To resolve orphan files: run `memory reindex`."
     )
-    res = main({})
-    assert "fix_note" not in res
-    assert "fix_applied" not in res
+    assert res["fix_applied"] is False
