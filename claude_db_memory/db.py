@@ -65,12 +65,9 @@ def connect() -> sqlite3.Connection:
     path_key = str(db_path())
     conn = sqlite3.connect(path_key)
     conn.row_factory = sqlite3.Row
-    # SQL keywords and identifiers are case-insensitive
-    conn.execute("PRAGMA foreign_keys = ON")  # pragma: no mutate
-    # SQL keywords and identifiers are case-insensitive
-    conn.execute("PRAGMA journal_mode = WAL")  # pragma: no mutate
-    # SQL keywords and identifiers are case-insensitive
-    conn.execute("PRAGMA busy_timeout = 5000")  # pragma: no mutate
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA journal_mode = WAL")
+    conn.execute("PRAGMA busy_timeout = 5000")
     if not _schema_initialized.get(path_key):
         init_schema(conn)
         _schema_initialized[path_key] = True
@@ -81,15 +78,13 @@ def init_schema(conn: sqlite3.Connection) -> None:
     for stmt in DDL:
         conn.execute(stmt)
     if schema_version(conn) == 0:
-        # SQL keywords and identifiers are case-insensitive
-        sql = "INSERT INTO schema_version (version) VALUES (?)"  # pragma: no mutate
+        sql = "INSERT INTO schema_version (version) VALUES (?)"
         conn.execute(sql, (SCHEMA_VERSION,))
     conn.commit()
 
 
 def schema_version(conn: sqlite3.Connection) -> int:
-    # SQL keywords and identifiers are case-insensitive
-    cur = conn.execute("SELECT version FROM schema_version LIMIT 1")  # pragma: no mutate
+    cur = conn.execute("SELECT version FROM schema_version LIMIT 1")
     row = cur.fetchone()
     return int(row[0]) if row else 0
 
@@ -155,21 +150,18 @@ def update_memory(conn: sqlite3.Connection, id_: int, fields: dict[str, Any]) ->
 
 
 def delete_memory(conn: sqlite3.Connection, id_: int) -> None:
-    # SQL keywords and identifiers are case-insensitive
-    conn.execute("DELETE FROM memories WHERE id = ?", (id_,))  # pragma: no mutate
+    conn.execute("DELETE FROM memories WHERE id = ?", (id_,))
     conn.commit()
 
 
 def get_by_name(conn: sqlite3.Connection, name: str) -> Memory | None:
-    # SQL keywords and identifiers are case-insensitive
-    sql = "SELECT * FROM memories WHERE name = ?"  # pragma: no mutate
+    sql = "SELECT * FROM memories WHERE name = ?"
     row = conn.execute(sql, (name,)).fetchone()
     return _row_to_memory(row) if row else None
 
 
 def get_by_id(conn: sqlite3.Connection, id_: int) -> Memory | None:
-    # SQL keywords and identifiers are case-insensitive
-    sql = "SELECT * FROM memories WHERE id = ?"  # pragma: no mutate
+    sql = "SELECT * FROM memories WHERE id = ?"
     row = conn.execute(sql, (id_,)).fetchone()
     return _row_to_memory(row) if row else None
 
@@ -178,15 +170,12 @@ def _where(type_: str | None, project: str | None) -> tuple[str, list[Any]]:
     clauses = ["1 = 1"]
     params: list[Any] = []
     if type_:
-        # SQL keywords and identifiers are case-insensitive
-        clauses.append("type = ?")  # pragma: no mutate
+        clauses.append("type = ?")
         params.append(type_)
     if project:
-        # SQL keywords and identifiers are case-insensitive
-        clauses.append("project = ?")  # pragma: no mutate
+        clauses.append("project = ?")
         params.append(project)
-    # SQL keywords and identifiers are case-insensitive
-    return f"WHERE {' AND '.join(clauses)}", params  # pragma: no mutate
+    return f"WHERE {' AND '.join(clauses)}", params
 
 
 def list_all(

@@ -21,15 +21,12 @@ def main(args: dict[str, Any]) -> dict[str, Any]:
     """
     params: list = [query]
     if type_:
-        # SQL keywords and identifiers are case-insensitive
-        sql += " AND m.type = ?"  # pragma: no mutate
+        sql += " AND m.type = ?"
         params.append(type_)
     if project:
-        # SQL keywords and identifiers are case-insensitive
-        sql += " AND m.project = ?"  # pragma: no mutate
+        sql += " AND m.project = ?"
         params.append(project)
-    # SQL keywords and identifiers are case-insensitive
-    sql += " ORDER BY score LIMIT ?"  # pragma: no mutate
+    sql += " ORDER BY score LIMIT ?"
     params.append(limit)
     rows = conn.execute(sql, params).fetchall()
     items = [dict(r) for r in rows]
