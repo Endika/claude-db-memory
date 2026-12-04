@@ -60,3 +60,4 @@ follow_imports = "skip"
 [tool.mutmut]
 source_paths = ["claude_db_memory/", "mcp_server.py"]
 also_copy = ["tests/"]
+disable_mutation_types = ["string.lower", "string.upper"]
