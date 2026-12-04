@@ -28,7 +28,7 @@ mutation:
 check: lint format-check types test
 
 test-cov:
-	$(RUN) pytest --cov=claude_db_memory --cov-report=term-missing
+	$(RUN) pytest --cov --cov-report=term-missing
 
 clean:
 	rm -rf .pytest_cache .mypy_cache .ruff_cache .coverage htmlcov dist build *.egg-info .venv mutants
