@@ -1,15 +1,14 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
 from typing import Any
 
 from claude_db_memory import db
 from claude_db_memory.md_sync import regenerate_index, write_md
-from claude_db_memory.models import Memory
+from claude_db_memory.models import Memory, now_iso
 
 
 def main(args: dict[str, Any]) -> dict[str, Any]:
-    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    now = now_iso()
     m = Memory(
         id=None,
         name=args["name"],
@@ -24,7 +23,6 @@ def main(args: dict[str, Any]) -> dict[str, Any]:
     )
     conn = db.connect()
     new_id = db.insert_memory(conn, m)
-    m.id = new_id
     write_md(m)
-    regenerate_index(db.list_all(conn, limit=10**9))
+    regenerate_index(db.all_memories(conn))
     return {"id": new_id, "name": m.name}

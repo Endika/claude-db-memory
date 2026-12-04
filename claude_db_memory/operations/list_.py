@@ -13,8 +13,5 @@ def main(args: dict[str, Any]) -> dict[str, Any]:
     limit = int(args.get("limit") or 20)
     offset = int(args.get("offset") or 0)
     items = db.list_all(conn, type_=type_, project=project, limit=limit, offset=offset)
-    total_rows = conn.execute(
-        "SELECT COUNT(*) FROM memories WHERE (? IS NULL OR type = ?) AND (? IS NULL OR project = ?)",
-        (type_, type_, project, project),
-    ).fetchone()[0]
-    return {"items": [asdict(m) for m in items], "total": int(total_rows)}
+    total = db.count_memories(conn, type_=type_, project=project)
+    return {"items": [asdict(m) for m in items], "total": total}

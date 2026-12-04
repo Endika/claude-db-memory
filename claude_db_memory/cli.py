@@ -48,7 +48,10 @@ def _emit(result: dict, as_json: bool) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    common = argparse.ArgumentParser(add_help=False)
+    common = argparse.ArgumentParser(
+        # argparse only tests add_help for truthiness, so None and False are equivalent
+        add_help=False  # pragma: no mutate
+    )
     common.add_argument("--json", action="store_true", help="Output JSON")
 
     p = argparse.ArgumentParser(prog="memory", parents=[common])
@@ -59,15 +62,15 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("--type", required=True)
     a.add_argument("--description", required=True)
     a.add_argument("--body", required=True)
-    a.add_argument("--tags", default=None, help="comma-separated")
-    a.add_argument("--project", default=None)
+    a.add_argument("--tags", help="comma-separated")
+    a.add_argument("--project")
 
     g = sub.add_parser("get", parents=[common])
     g.add_argument("id_or_name")
 
     lst = sub.add_parser("list", parents=[common])
-    lst.add_argument("--type", default=None)
-    lst.add_argument("--project", default=None)
+    lst.add_argument("--type")
+    lst.add_argument("--project")
     lst.add_argument("--limit", type=int, default=20)
     lst.add_argument("--offset", type=int, default=0)
 
@@ -76,17 +79,17 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("search", parents=[common])
     s.add_argument("query")
-    s.add_argument("--type", default=None)
-    s.add_argument("--project", default=None)
+    s.add_argument("--type")
+    s.add_argument("--project")
     s.add_argument("--limit", type=int, default=10)
 
     u = sub.add_parser("update", parents=[common])
     u.add_argument("id_or_name")
-    u.add_argument("--description", default=None)
-    u.add_argument("--body", default=None)
-    u.add_argument("--tags", default=None)
-    u.add_argument("--project", default=None)
-    u.add_argument("--type", default=None)
+    u.add_argument("--description")
+    u.add_argument("--body")
+    u.add_argument("--tags")
+    u.add_argument("--project")
+    u.add_argument("--type")
 
     sub.add_parser("reindex", parents=[common])
 
@@ -144,9 +147,7 @@ def _dispatch(ns: argparse.Namespace) -> dict:
         return reindex_op.main({})
     if ns.cmd == "verify":
         return verify_op.main({"fix": ns.fix})
-    if ns.cmd == "export":
-        return export_op.main({})
-    raise SystemExit(2)
+    return export_op.main({})
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -154,7 +155,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         ns = parser.parse_args(argv)
     except SystemExit as exc:
-        return int(exc.code) if isinstance(exc.code, int) else 2
+        return int(exc.code or 0)
     try:
         result = _dispatch(ns)
     except KeyError as exc:
@@ -163,5 +164,5 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    _emit(result, getattr(ns, "json", False))
+    _emit(result, ns.json)
     return 0
