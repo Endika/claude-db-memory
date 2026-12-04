@@ -16,6 +16,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "mutmut==3.10.0",
     "mypy>=1.10,<3",
     "pytest>=7.0",
     "pytest-cov",
@@ -33,6 +34,7 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100
+extend-exclude = ["mutants"]
 target-version = "py310"
 
 [tool.ruff.lint]
@@ -43,6 +45,7 @@ ignore = ["E501"]
 "tests/*" = ["B011"]
 
 [tool.mypy]
+files = ["claude_db_memory", "mcp_server.py"]
 python_version = "3.10"
 strict = false
 warn_unused_ignores = true
@@ -53,3 +56,7 @@ exclude = ["tests/"]
 [[tool.mypy.overrides]]
 module = ["mcp.*"]
 follow_imports = "skip"
+
+[tool.mutmut]
+source_paths = ["claude_db_memory/", "mcp_server.py"]
+also_copy = ["tests/"]

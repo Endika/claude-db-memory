@@ -1,29 +1,35 @@
-.PHONY: install test test-cov lint format type-check check clean
+RUN := uv run --locked
 
-SRC := claude_db_memory tests mcp_server.py
+.PHONY: install lint format format-check types test mutation check test-cov clean
 
 install:
-	uv sync --all-groups
-
-test:
-	uv run pytest -v
-
-test-cov:
-	uv run pytest --cov=claude_db_memory --cov-report=term-missing
+	uv sync --locked
 
 lint:
-	uv run ruff check $(SRC)
-	uv run ruff format --check $(SRC)
+	$(RUN) ruff check .
 
 format:
-	uv run ruff format $(SRC)
-	uv run ruff check --fix $(SRC)
+	$(RUN) ruff check --fix .
+	$(RUN) ruff format .
 
-type-check:
-	uv run mypy claude_db_memory mcp_server.py
+format-check:
+	$(RUN) ruff format --check .
 
-check: lint type-check test
+types:
+	$(RUN) mypy
+
+test:
+	$(RUN) pytest -q
+
+mutation:
+	$(RUN) mutmut run
+	test -z "$$($(RUN) mutmut results)"
+
+check: lint format-check types test
+
+test-cov:
+	$(RUN) pytest --cov=claude_db_memory --cov-report=term-missing
 
 clean:
-	rm -rf .pytest_cache .mypy_cache .ruff_cache .coverage htmlcov dist build *.egg-info .venv
+	rm -rf .pytest_cache .mypy_cache .ruff_cache .coverage htmlcov dist build *.egg-info .venv mutants
 	find . -type d -name __pycache__ -exec rm -rf {} +
